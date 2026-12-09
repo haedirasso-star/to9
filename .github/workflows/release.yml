@@ -1,0 +1,128 @@
+name: TOTV Player — Release (App Store / TestFlight)
+
+# ════════════════════════════════════════════════════════════════════
+#  نسخة موقّعة للمتجر — تشغيل يدوي من تبويب Actions بعد إضافة الأسرار (Settings ⇐ Secrets ⇐ Actions):
+#    IOS_DIST_CERT_P12_BASE64 · IOS_DIST_CERT_PASSWORD · IOS_PROVISION_PROFILE_BASE64
+#    APPSTORE_API_KEY_ID · APPSTORE_API_ISSUER_ID · APPSTORE_API_PRIVATE_KEY   (للرفع التلقائي إلى TestFlight)
+# ════════════════════════════════════════════════════════════════════
+on:
+  workflow_dispatch:
+    inputs:
+      export_method:
+        description: 'app-store (المتجر/TestFlight) · ad-hoc · development'
+        type: choice
+        options: [app-store, ad-hoc, development]
+        default: app-store
+      upload_testflight:
+        description: 'رفع إلى TestFlight بعد البناء'
+        type: boolean
+        default: true
+      build_number:
+        description: 'رقم البناء (فارغ = تلقائي) — يزيد مع كل رفع'
+        required: false
+        default: ''
+
+jobs:
+  release:
+    runs-on: macos-15
+    timeout-minutes: 90
+    env:
+      EXPORT_METHOD: ${{ inputs.export_method }}
+      HAS_ASC_KEY: ${{ secrets.APPSTORE_API_KEY_ID != '' && secrets.APPSTORE_API_ISSUER_ID != '' && secrets.APPSTORE_API_PRIVATE_KEY != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check secrets
+        env:
+          C: ${{ secrets.IOS_DIST_CERT_P12_BASE64 }}
+          P: ${{ secrets.IOS_PROVISION_PROFILE_BASE64 }}
+        run: |
+          [ -n "$C" ] && [ -n "$P" ] || { echo "::error::أضف أسرار التوقيع أولاً: IOS_DIST_CERT_P12_BASE64 و IOS_PROVISION_PROFILE_BASE64"; exit 1; }
+      - run: sudo xcode-select -s /Applications/Xcode.app && xcodebuild -version
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: '3.29.3', channel: stable, cache: true }
+      - run: flutter pub get
+      - run: cd ios && pod install --repo-update
+      - name: Build number
+        id: bn
+        run: |
+          if [ -n "${{ inputs.build_number }}" ]; then echo "args=--build-number=${{ inputs.build_number }}" >> $GITHUB_OUTPUT; else echo "args=--build-number=$((1000 + ${{ github.run_number }}))" >> $GITHUB_OUTPUT; fi
+      - run: mkdir -p out
+      - name: Install certificate & provisioning profile
+        env:
+          CERT_B64: ${{ secrets.IOS_DIST_CERT_P12_BASE64 }}
+          CERT_PASS: ${{ secrets.IOS_DIST_CERT_PASSWORD }}
+          PROFILE_B64: ${{ secrets.IOS_PROVISION_PROFILE_BASE64 }}
+        run: |
+          KC=$RUNNER_TEMP/totvp.keychain-db
+          KC_PASS=$(openssl rand -base64 24)
+          echo "$CERT_B64" | base64 --decode > $RUNNER_TEMP/cert.p12
+          echo "$PROFILE_B64" | base64 --decode > $RUNNER_TEMP/profile.mobileprovision
+
+          security create-keychain -p "$KC_PASS" "$KC"
+          security set-keychain-settings -lut 21600 "$KC"
+          security unlock-keychain -p "$KC_PASS" "$KC"
+          security import $RUNNER_TEMP/cert.p12 -P "$CERT_PASS" -A -t cert -f pkcs12 -k "$KC"
+          security set-key-partition-list -S apple-tool:,apple: -k "$KC_PASS" "$KC" >/dev/null
+          security list-keychain -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+
+          security cms -D -i $RUNNER_TEMP/profile.mobileprovision > $RUNNER_TEMP/profile.plist
+          UUID=$(/usr/libexec/PlistBuddy -c 'Print :UUID' $RUNNER_TEMP/profile.plist)
+          NAME=$(/usr/libexec/PlistBuddy -c 'Print :Name' $RUNNER_TEMP/profile.plist)
+          TEAM=$(/usr/libexec/PlistBuddy -c 'Print :TeamIdentifier:0' $RUNNER_TEMP/profile.plist)
+          APPID=$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:application-identifier' $RUNNER_TEMP/profile.plist)
+          echo "Profile: $NAME ($UUID) team=$TEAM app=$APPID"
+          case "$APPID" in *app.totv.player) ;; *) echo "::error::ملف التوفير ليس لـ app.totv.player ($APPID)"; exit 1;; esac
+
+          mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
+          cp $RUNNER_TEMP/profile.mobileprovision ~/Library/MobileDevice/Provisioning\ Profiles/$UUID.mobileprovision
+
+          if [ "$EXPORT_METHOD" = "development" ]; then IDENTITY="Apple Development"; else IDENTITY="Apple Distribution"; fi
+          python3 ios/ci/set_signing.py "$TEAM" "$NAME" "$IDENTITY"
+
+          cat > $RUNNER_TEMP/ExportOptions.plist <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>$EXPORT_METHOD</string>
+            <key>teamID</key><string>$TEAM</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>signingCertificate</key><string>$IDENTITY</string>
+            <key>provisioningProfiles</key>
+            <dict><key>app.totv.player</key><string>$NAME</string></dict>
+            <key>uploadSymbols</key><true/>
+            <key>stripSwiftSymbols</key><true/>
+          </dict>
+          </plist>
+          PLIST
+          plutil -lint $RUNNER_TEMP/ExportOptions.plist
+
+      - name: Build signed IPA
+        run: |
+          flutter build ipa --release ${{ steps.bn.outputs.args }} \
+            --export-options-plist=$RUNNER_TEMP/ExportOptions.plist
+          IPA=$(ls build/ios/ipa/*.ipa | head -1)
+          cp "$IPA" out/TOTV-Player.ipa
+          ls -lh out
+
+      - name: Upload signed IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: TOTV-Player-${{ env.EXPORT_METHOD }}
+          path: out/TOTV-Player.ipa
+          retention-days: 30
+
+      - name: Upload to TestFlight
+        if: env.HAS_ASC_KEY == 'true' && inputs.upload_testflight && env.EXPORT_METHOD == 'app-store'
+        env:
+          KEY_ID: ${{ secrets.APPSTORE_API_KEY_ID }}
+          ISSUER: ${{ secrets.APPSTORE_API_ISSUER_ID }}
+          KEY_P8: ${{ secrets.APPSTORE_API_PRIVATE_KEY }}
+        run: |
+          mkdir -p ~/.appstoreconnect/private_keys
+          printf '%s' "$KEY_P8" > ~/.appstoreconnect/private_keys/AuthKey_$KEY_ID.p8
+          xcrun altool --upload-app --type ios -f out/TOTV-Player.ipa --apiKey "$KEY_ID" --apiIssuer "$ISSUER"
+
+      - name: Cleanup keychain
+        if: always()
+        run: security delete-keychain $RUNNER_TEMP/totvp.keychain-db 2>/dev/null || true
