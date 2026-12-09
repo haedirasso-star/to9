@@ -1,0 +1,126 @@
+name: TOTV Player — Build
+
+# ════════════════════════════════════════════════════════════════════
+#  كل دفع إلى main:
+#   1) فحص الكود (analyze) — النتيجة تُنشر في فرع ci-out
+#   2) نسخة ويب للمعاينة على GitHub Pages (تفتح من سفاري على الآيفون)
+#   3) ملف IPA غير موقّع (للتجربة عبر Sideloadly) — يُرفع إلى صفحة Releases
+#  النسخة الموقّعة للمتجر/TestFlight: تشغيل يدوي بعد إضافة أسرار التوقيع
+# ════════════════════════════════════════════════════════════════════
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+    inputs:
+      ios:
+        description: 'بناء نسخة الآيفون'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: '3.29.3'
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: '${{ env.FLUTTER_VERSION }}', channel: stable, cache: true }
+      - run: flutter pub get
+      - name: Analyze
+        run: |
+          flutter analyze --no-fatal-infos --no-fatal-warnings > analyze.txt 2>&1 || true
+          echo "errors=$(grep -c 'error •' analyze.txt || true)"
+          grep "error •" analyze.txt | head -40 | while read -r l; do echo "::error::$l"; done
+      - name: Publish report (ci-out)
+        if: always()
+        run: |
+          git config user.name ci; git config user.email ci@users.noreply.github.com
+          cp analyze.txt /tmp/analyze.txt; cp pubspec.lock /tmp/pubspec.lock 2>/dev/null || true
+          git checkout --orphan ci-out && git rm -rqf . && cp /tmp/analyze.txt . && (cp /tmp/pubspec.lock . || true) && git add -A
+          git commit -qm "analyze ${GITHUB_SHA::7}" && git push -qf origin ci-out
+      - name: Fail on errors
+        run: '! grep -q "error •" analyze.txt'
+
+  web:
+    needs: analyze
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: '${{ env.FLUTTER_VERSION }}', channel: stable, cache: true }
+      - name: Web platform files
+        run: |
+          if [ ! -f web/index.html ]; then
+            cp -r lib /tmp/lib_keep
+            flutter create --platforms=web --project-name totv_player --org app.totv . >/dev/null
+            rm -rf lib && cp -r /tmp/lib_keep lib && rm -rf test
+          fi
+          sed -i 's#<title>.*</title>#<title>TOTV Player</title>#' web/index.html
+          sed -i 's#<html>#<html lang="ar" dir="rtl">#' web/index.html
+      - run: flutter pub get
+      - name: Build web
+        run: flutter build web --release --base-href "/${{ github.event.repository.name }}/" --pwa-strategy=none
+      - uses: actions/configure-pages@v5
+        with: { enablement: true }
+        continue-on-error: true
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: build/web }
+      - id: deploy
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+
+  ios:
+    needs: analyze
+    if: github.event_name == 'push' || inputs.ios
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Xcode
+        run: |
+          sudo xcode-select -s /Applications/Xcode.app
+          xcodebuild -version
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: '${{ env.FLUTTER_VERSION }}', channel: stable, cache: true }
+      - run: flutter pub get
+      - name: CocoaPods
+        run: cd ios && pod install --repo-update
+      - name: Build unsigned IPA
+        run: |
+          mkdir -p logs out/Payload
+          set -o pipefail
+          flutter build ios --release --no-codesign --build-number=$((100 + ${{ github.run_number }})) 2>&1 | tee logs/build_ios.txt
+          cp -R build/ios/iphoneos/Runner.app out/Payload/
+          bash ios/ci/fakesign.sh out/Payload/Runner.app
+          cd out && ditto -c -k --norsrc --keepParent Payload TOTV-Player-unsigned.ipa && rm -rf Payload
+          ls -lh
+      - name: Upload logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with: { name: ios-logs, path: logs/, retention-days: 7 }
+      - name: Publish preview release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: preview-${{ github.run_number }}
+          name: TOTV Player — معاينة ${{ github.run_number }}
+          prerelease: true
+          body: |
+            نسخة معاينة غير موقّعة — ثبّتها عبر Sideloadly أو AltStore.
+            الكود: ${{ github.sha }}
+          files: out/TOTV-Player-unsigned.ipa
