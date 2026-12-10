@@ -1,0 +1,88 @@
+name: TOTV+ — Google Play (AAB)
+
+# ════════════════════════════════════════════════════════════════════
+#  ملف AAB موقّع لرفعه على Google Play Console
+#  يحتاج 3 أسرار مرة واحدة (Settings ⇐ Secrets and variables ⇐ Actions):
+#    PLAY_UPLOAD_KEYSTORE_BASE64  · محتوى ملف totv-player-upload.jks بصيغة base64
+#    PLAY_UPLOAD_KEYSTORE_PASSWORD · كلمة مرور المفتاح
+#    PLAY_UPLOAD_KEY_ALIAS         · upload
+#  النتيجة: صفحة Releases ⇐ play-N ⇐ ملف TOTV-plus-N.aab
+# ════════════════════════════════════════════════════════════════════
+on:
+  push:
+    branches: [ main ]
+    paths: [ 'lib/**', 'android/**', 'assets/**', 'pubspec.yaml', '.github/workflows/play.yml' ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: play
+  cancel-in-progress: true
+
+jobs:
+  aab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check signing secrets
+        env:
+          K: ${{ secrets.PLAY_UPLOAD_KEYSTORE_BASE64 }}
+          P: ${{ secrets.PLAY_UPLOAD_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$K" ] && [ -n "$P" ]; then echo "HAS_KEY=true" >> $GITHUB_ENV
+          else
+            echo "HAS_KEY=false" >> $GITHUB_ENV
+            echo "::warning::لا أسرار مفتاح رفع بعد — بناء تجريبي بمفتاح مؤقت للتحقق فقط (لا يُنشر). أضف PLAY_UPLOAD_KEYSTORE_BASE64 و PLAY_UPLOAD_KEYSTORE_PASSWORD و PLAY_UPLOAD_KEY_ALIAS"
+          fi
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: '3.29.3', channel: stable, cache: true }
+      - name: Signing
+        env:
+          K: ${{ secrets.PLAY_UPLOAD_KEYSTORE_BASE64 }}
+          P: ${{ secrets.PLAY_UPLOAD_KEYSTORE_PASSWORD }}
+          A: ${{ secrets.PLAY_UPLOAD_KEY_ALIAS }}
+        run: |
+          if [ "$HAS_KEY" = "true" ]; then
+            echo "$K" | base64 -d > android/app/upload.jks
+            printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=upload.jks\n' "$P" "$P" "${A:-upload}" > android/key.properties
+          else
+            T=$(openssl rand -hex 12)
+            keytool -genkeypair -keystore android/app/upload.jks -alias tmp -keyalg RSA -keysize 2048 -validity 30 -storepass "$T" -keypass "$T" -dname "CN=tmp" >/dev/null 2>&1
+            printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=tmp\nstoreFile=upload.jks\n' "$T" "$T" > android/key.properties
+          fi
+      - name: Build AAB
+        run: |
+          flutter pub get
+          flutter build appbundle --release --flavor phone --build-number=${{ github.run_number }} --build-name=1.0.${{ github.run_number }}
+          rm -f android/app/upload.jks android/key.properties
+      - name: Inspect (package · SDK · permissions)
+        run: |
+          AAB=build/app/outputs/bundle/phoneRelease/app-phone-release.aab
+          ls -la "$AAB"
+          curl -sL -o bt.jar https://github.com/google/bundletool/releases/download/1.17.2/bundletool-all-1.17.2.jar
+          java -jar bt.jar dump manifest --bundle "$AAB" > manifest.xml
+          grep -oE 'package="[^"]+"|android:versionCode="[^"]+"|android:targetSdkVersion="[^"]+"|android:minSdkVersion="[^"]+"' manifest.xml | sort -u
+          echo "── permissions ──"
+          grep -oE 'uses-permission[^>]*android:name="[^"]+"' manifest.xml | sed 's/.*name="//;s/"//' | sort -u | tee permissions.txt
+          echo "── foreground services ──"
+          grep -oE 'foregroundServiceType="[^"]+"' manifest.xml | sort -u || true
+          for bad in REQUEST_INSTALL_PACKAGES USE_EXACT_ALARM SCHEDULE_EXACT_ALARM READ_MEDIA_IMAGES READ_MEDIA_VIDEO QUERY_ALL_PACKAGES MANAGE_EXTERNAL_STORAGE; do
+            if grep -q "$bad" permissions.txt; then echo "::warning::إذن مقيّد في جوجل بلاي: $bad"; fi
+          done
+          cp "$AAB" TOTV-plus-${{ github.run_number }}.aab
+      - uses: softprops/action-gh-release@v2
+        if: env.HAS_KEY == 'true'
+        with:
+          tag_name: play-${{ github.run_number }}
+          name: TOTV+ — Google Play ${{ github.run_number }}
+          prerelease: true
+          body: |
+            ملف AAB موقّع بمفتاح الرفع — للرفع على Google Play Console (الإصدار 1.0.${{ github.run_number }} · رقم البناء ${{ github.run_number }}).
+          files: |
+            TOTV-plus-${{ github.run_number }}.aab
+            permissions.txt
