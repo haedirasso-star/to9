@@ -46,6 +46,12 @@
 		<key>NSAllowsArbitraryLoadsForMedia</key>
 		<true/>
 	</dict>
+	<key>NSCameraUsageDescription</key>
+	<string>يحتاج TOTV Player إلى الكاميرا لمسح رمز QR عند ربط جهاز.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>يحتاج TOTV Player إلى الميكروفون عند تسجيل فيديو.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>يحتاج TOTV Player إلى الوصول للصور لاختيار صورة الملف الشخصي.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>يحتاج TOTV Player للوصول إلى الشبكة المحلية إن كان سيرفر البث على شبكتك المنزلية.</string>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
