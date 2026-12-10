@@ -108,7 +108,9 @@ jobs:
           flutter build ios --release --no-codesign --build-number=$((100 + ${{ github.run_number }})) 2>&1 | tee logs/build_ios.txt
           cp -R build/ios/iphoneos/Runner.app out/Payload/
           bash ios/ci/fakesign.sh out/Payload/Runner.app
-          cd out && ditto -c -k --norsrc --keepParent Payload TOTV-Player-unsigned.ipa && rm -rf Payload
+          # تطبيقات التوقيع على الآيفون تخطئ مع مجلدات .bundle في جذر التطبيق ⇐ تُحذف من نسخة التجربة فقط (نسخة المتجر تبقيها)
+          rm -rf out/Payload/Runner.app/*.bundle
+          cd out && zip -qry -X TOTV-Player-unsigned.ipa Payload/Runner.app/Info.plist && zip -qry -X TOTV-Player-unsigned.ipa Payload && rm -rf Payload
           ls -lh
       - name: Upload logs
         if: failure()

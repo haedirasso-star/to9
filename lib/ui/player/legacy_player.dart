@@ -861,8 +861,8 @@ class _PlayerPageState extends State<LegacyPlayerPage> with TickerProviderStateM
                   border: Border.all(color: CExtra.border),
                   borderRadius: BorderRadius.circular(R.md)),
                 child: Center(child: Text('رجوع', style: T.cairo(s: FS.md, c: C.grey)))))),
-            const SizedBox(width: 12),
-            Expanded(flex: 2, child: GestureDetector(
+            if (!kPlayer) const SizedBox(width: 12),
+            if (!kPlayer) Expanded(flex: 2, child: GestureDetector(
               onTap: () async {
                 final wa = RC.whatsapp.replaceAll('+', '').replaceAll(' ', '');
                 final msg = Uri.encodeComponent('مرحباً، أواجه مشكلة في تشغيل المحتوى على TOTV+');
@@ -905,7 +905,7 @@ class _PlayerPageState extends State<LegacyPlayerPage> with TickerProviderStateM
             ),
           const SizedBox(height: 12),
           // تقديم شكوى → صندوق الشكاوى
-          GestureDetector(
+          if (!kPlayer) GestureDetector(
             onTap: () => ComplaintSheet.show(context),
             child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
               const Icon(Icons.support_agent_rounded, color: C.gold, size: 14),

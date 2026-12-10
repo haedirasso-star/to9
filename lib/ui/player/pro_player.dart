@@ -46,7 +46,7 @@ class PlayerPage extends StatelessWidget {
       this.seasons = const {}, this.season = 0, this.channels = const [],
       this.matchSources = const [], this.matchSourceIndex = 0});
 
-  static bool get useLegacy => !kPlayer && RC.playerEngine == 'legacy';
+  static bool get useLegacy => RC.playerEngine == 'legacy';   // نفس مشغّل TOTV+ الرسمي حسب إعداد الإدارة
 
   @override
   Widget build(BuildContext context) {

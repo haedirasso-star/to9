@@ -3,6 +3,7 @@ part of '../../main.dart';
 // ── Play gate: فحص صلاحية التشغيل ────────────────────────────
 // يتحقق من: هل المستخدم مسجّل؟ هل لديه اشتراك مفعّل؟ (لا ساعة مجانية)
 bool _canPlay(BuildContext context) {
+  if (kPlayer) return true;   // ★ وضع المشغّل: لا حسابات ولا اشتراك — المحتوى من سيرفر المستخدم
   final user = AuthService.currentUser;
   // غير مسجّل → نافذة تسجيل الدخول
   if (user == null) {
