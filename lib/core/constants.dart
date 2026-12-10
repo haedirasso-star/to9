@@ -1064,7 +1064,7 @@ class Server {
     CancelToken? cancelToken,
   }) async {
     // ★ الويب: كل القوائم من فهرسنا (https) — السيرفر للتشغيل فقط
-    if (kIsWeb) return AppState.catalogList(action, extra);
+    if (kIsWeb && !kPlayer) return AppState.catalogList(action, extra);
     // ★ v3.9.9 البوابة: التصفح من الفهرس دائماً (لا خط ولا سيرفر) — الخط يُطلب عند التشغيل فقط
     const catalogActions = {'get_live_streams', 'get_vod_streams', 'get_series',
       'get_live_categories', 'get_vod_categories', 'get_series_categories'};
@@ -2283,7 +2283,7 @@ class AppState {
       }
 
       // 2. ★ v3.6: القوائم من الفهرس المنشور (إن فعّلته الإدارة: catalog_for_subs) — السيرفر للتشغيل فقط
-      if (RC.catalogForSubs) {
+      if (!kPlayer && RC.catalogForSubs) {   // ★ المشغّل: سيرفر المستخدم فقط
         if (await _loadFull(await Cdn.catalogVer(), forSub: true)) return;
       }
       // 3. جلب من سيرفر المستخدم الخاص (الكاش منتهٍ أو force)
@@ -2682,7 +2682,7 @@ class Api {
 
   static Future<Map<String, dynamic>> _fetchSeriesInfo(String sid) async {
     // ★ v3.9.9: الحلقات من فهرسنا (CDN) بأرقامها — بلا سيرفر ولا خط
-    final fromCat = await CatalogEps.of(sid);
+    final fromCat = kPlayer ? null : await CatalogEps.of(sid);   // ★ المشغّل: الحلقات من سيرفر المستخدم
     if (fromCat != null) {
       _SeriesCache.put(sid, fromCat);
       unawaited(_SeriesCache.save(sid, fromCat));

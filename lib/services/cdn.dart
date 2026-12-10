@@ -216,6 +216,7 @@ class HomePins {
   static DateTime? _at;
 
   static Future<void> load({bool force = false}) async {
+    if (kPlayer) return;   // ★ المشغّل: اختيارات فهرسنا لا تخص سيرفر المستخدم
     if (!force && _at != null && DateTime.now().difference(_at!).inMinutes < 10) return;
     _at = DateTime.now();
     try {
