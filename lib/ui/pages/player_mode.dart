@@ -1,7 +1,7 @@
 part of '../../main.dart';
 
 // ════════════════════════════════════════════════════════════════════
-//  TOTV Player — وضع المشغّل
+//  TOTV+ — وضع المشغّل
 //  نفس تطبيق TOTV+ بتصميمه كاملاً، لكن:
 //   • لا حسابات ولا اشتراكات ولا دفع داخل التطبيق
 //   • المستخدم يضيف سيرفره (رابط + اسم مستخدم + كلمة مرور) ⇐ المحتوى من سيرفره فقط
@@ -165,11 +165,11 @@ class _PlayerLoginPageState extends State<PlayerLoginPage> with TickerProviderSt
                     ),
                     if (!compact) ...[
                       const SizedBox(height: 14),
-                      Directionality(textDirection: TextDirection.ltr, child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        Text('TOTV', style: T.cairo(s: 30, w: FontWeight.w900, c: Colors.white, ls: 3)),
-                        const SizedBox(width: 8),
-                        Text('PLAYER', style: T.cairo(s: 13, w: FontWeight.w800, c: C.gold, ls: 3)),
-                      ])),
+                      ShaderMask(
+                        shaderCallback: (b) => const LinearGradient(colors: [C.gold, C.imdb, C.goldDim]).createShader(b),
+                        blendMode: BlendMode.srcIn,
+                        child: Text('TOTV+', textDirection: TextDirection.ltr,
+                            style: TExtra.cinzel(s: 30, c: C.textPri, w: FontWeight.w900).copyWith(letterSpacing: 4))),
                     ],
                   ]),
                 )),
@@ -244,7 +244,7 @@ class _PlayerLoginPageState extends State<PlayerLoginPage> with TickerProviderSt
                   const SizedBox(height: 14),
                   Center(child: GestureDetector(
                     onTap: () => PlayerAbout.show(context),
-                    child: Text('ما هو TOTV Player؟', style: T.cairo(s: FS.md, c: C.gold, w: FontWeight.w800)))),
+                    child: Text('ما هو TOTV+؟', style: T.cairo(s: FS.md, c: C.gold, w: FontWeight.w800)))),
                   const SizedBox(height: 10),
                   Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                     GestureDetector(onTap: () => PlayerLegalPage.open(context, privacy: false),
@@ -297,7 +297,7 @@ class _PlayerLoginPageState extends State<PlayerLoginPage> with TickerProviderSt
 }
 
 // ════════════════════════════════════════════════════════════════════
-//  «ما هو TOTV Player؟»
+//  «ما هو TOTV+؟»
 // ════════════════════════════════════════════════════════════════════
 class PlayerAbout {
   static void show(BuildContext context) => showModalBottomSheet(
@@ -309,9 +309,9 @@ class PlayerAbout {
       child: SafeArea(top: false, child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         Center(child: Container(width: 40, height: 4, margin: const EdgeInsets.only(bottom: 18),
             decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(3)))),
-        Text('ما هو TOTV Player؟', style: T.cairo(s: FS.xl, w: FontWeight.w900, c: Colors.white)),
+        Text('ما هو TOTV+؟', style: T.cairo(s: FS.xl, w: FontWeight.w900, c: Colors.white)),
         const SizedBox(height: 10),
-        Text('TOTV Player مشغّل وسائط فقط، ولا يحتوي ولا يبيع أي قنوات أو أفلام أو اشتراكات.\n\n'
+        Text('TOTV+ مشغّل وسائط فقط، ولا يحتوي ولا يبيع أي قنوات أو أفلام أو اشتراكات.\n\n'
             'لتشغيل المحتوى تحتاج حساباً (رابط سيرفر + اسم مستخدم + كلمة مرور) من مزوّد خدمة تشترك لديه، '
             'والمزوّد وحده مسؤول عن المحتوى الذي يقدّمه.\n\n'
             'بياناتك تبقى على جهازك ولا تُرسل إلا إلى السيرفر الذي تضيفه.',
@@ -332,7 +332,7 @@ class PlayerLegalPage extends StatelessWidget {
       Navigator.of(context).push(MaterialPageRoute(builder: (_) => PlayerLegalPage(privacy: privacy)));
 
   static const _terms = [
-    ('ما هو التطبيق', 'TOTV Player مشغّل وسائط يتيح لك تشغيل المحتوى من سيرفر تملك بيانات الدخول إليه. التطبيق لا يحتوي ولا يوفّر ولا يبيع أي قنوات أو أفلام أو مسلسلات أو اشتراكات.'),
+    ('ما هو التطبيق', 'TOTV+ مشغّل وسائط يتيح لك تشغيل المحتوى من سيرفر تملك بيانات الدخول إليه. التطبيق لا يحتوي ولا يوفّر ولا يبيع أي قنوات أو أفلام أو مسلسلات أو اشتراكات.'),
     ('مسؤولية المحتوى', 'أنت مسؤول عن التأكد من أن لديك الحق في مشاهدة المحتوى الذي تضيفه. مزوّد الخدمة هو المسؤول وحده عن المحتوى الذي يقدّمه وعن ترخيصه.'),
     ('الريلز', 'قسم الريلز يعرض مقاطع قصيرة ينشرها فريق TOTV وصنّاع محتوى متعاونون معه. لا نتسامح مع أي محتوى مسيء أو يحض على الكراهية أو العنف أو المحتوى الجنسي. يمكنك الإبلاغ عن أي مقطع أو إخفاؤه أو حظر صانعه، ويُخفى المقطع المبلَّغ عنه فوراً عندك ويراجعه فريقنا خلال 24 ساعة ويُحذف إن خالف هذه الشروط.'),
     ('الإعلانات', 'قد يعرض التطبيق إعلانات من رعاة ومعلنين. لا تُستخدم أي بيانات شخصية لاستهداف الإعلانات.'),

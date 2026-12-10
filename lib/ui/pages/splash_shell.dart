@@ -314,7 +314,7 @@ class _SplashState extends State<Splash> with SingleTickerProviderStateMixin {
                 const SizedBox(height: 7),
                 Opacity(
                   opacity: _subFade.value * 0.8,
-                  child: Text(kPlayer ? 'مشغّل الوسائط الذكي' : 'منصة البث الذكية',
+                  child: Text(kPlayer ? '' : 'منصة البث الذكية',
                       style: GoogleFonts.cairo(
                           fontSize: FS.sm, color: C.textDim,
                           fontWeight: FontWeight.w400, letterSpacing: 4)),

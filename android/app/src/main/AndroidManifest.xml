@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+          xmlns:tools="http://schemas.android.com/tools">
+
+  <!--
+    tools:overrideLibrary: يمنع خطأ Manifest merger مع Firebase Auth
+    الذي يتطلب minSdk 23 — يسمح لنا بالإعلان عن minSdk 23 بأمان
+  -->
+  <uses-sdk
+      android:minSdkVersion="23"
+      tools:overrideLibrary="com.google.firebase.auth.ktx,com.google.firebase.auth,com.google.firebase.auth.api"/>
+
+  <!-- ══ الشبكة ════════════════════════════════════════════ -->
+  <uses-permission android:name="android.permission.INTERNET"/>
+  <!-- ★ Google Play: أذونات مقيّدة لا يحتاجها المشغّل — تُحذف حتى لو أضافتها مكتبة -->
+  <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" tools:node="remove"/>
+  <uses-permission android:name="android.permission.USE_EXACT_ALARM" tools:node="remove"/>
+  <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" tools:node="remove"/>
+  <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" tools:node="remove"/>
+  <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" tools:node="remove"/>
+  <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" tools:node="remove"/>
+  <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" tools:node="remove"/>
+  <uses-permission android:name="android.permission.CAMERA"/>   <!-- ★ v4.0: مسح باركود الشاشة (يُطلب عند الاستخدام فقط) -->
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+  <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>
+  <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE"/>
+
+  <!-- ══ النظام ════════════════════════════════════════════ -->
+  <uses-permission android:name="android.permission.WAKE_LOCK"/>
+  <uses-permission android:name="android.permission.VIBRATE"/>
+  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+
+  <!--
+    POST_NOTIFICATIONS: مطلوب Android 13+ (API 33)
+    يجب طلبه runtime أيضاً — موجود في NotifService.init()
+  -->
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+
+  <!--
+    SCHEDULE_EXACT_ALARM: مطلوب Android 12+ (API 31) لجدولة الإشعارات بدقة
+    يظهر في إعدادات الجهاز → تطبيقات → الأذونات الخاصة
+  -->
+
+  <!-- التخزين — Android 13+ يستخدم READ_MEDIA_* -->
+
+  <!--
+    ══ ميزات الجهاز — كلها optional لدعم TV + هاتف + لوحي ══
+    required=false يعني التطبيق يعمل بدونها
+  -->
+  <uses-feature android:name="android.software.leanback" android:required="false"/>
+  <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>
+  <uses-feature android:name="android.hardware.touchscreen.multitouch" android:required="false"/>
+  <uses-feature android:name="android.hardware.microphone" android:required="false"/>
+  <uses-feature android:name="android.hardware.camera" android:required="false"/>
+  <uses-feature android:name="android.hardware.wifi" android:required="false"/>
+  <uses-feature android:name="android.hardware.telephony" android:required="false"/>
+
+  <application
+      android:label="${appLabel}"
+      android:name="${applicationName}"
+      android:icon="@mipmap/ic_launcher"
+      android:roundIcon="@mipmap/ic_launcher_round"
+      android:banner="@drawable/tv_banner"
+      android:supportsRtl="true"
+      android:theme="@style/LaunchTheme"
+      android:hardwareAccelerated="true"
+      android:usesCleartextTraffic="true"
+      android:networkSecurityConfig="@xml/network_security_config"
+      android:allowBackup="false"
+      android:enableOnBackInvokedCallback="true"
+      android:localeConfig="@xml/locales_config"
+      tools:targetApi="33">
+      <!-- ★ v3.8: تنزيل نموذج قراءة النصوص مع التثبيت (Play Services) -->
+      <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="ocr" />
+
+    <!-- Flutter Embedding v2 — ضروري -->
+    <meta-data android:name="flutterEmbedding" android:value="2"/>
+
+    <!-- (أُزيلت إعدادات AdMob — التطبيق بلا إعلانات) -->
+
+    <!-- ══ MainActivity ══════════════════════════════════════ -->
+    <activity
+        android:name=".MainActivity"
+        android:exported="true"
+        android:launchMode="singleTop"
+        android:taskAffinity=""
+        android:theme="@style/LaunchTheme"
+        android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode|navigation"
+        android:hardwareAccelerated="true"
+        android:windowSoftInputMode="adjustResize"
+        android:screenOrientation="sensor"
+        android:supportsPictureInPicture="true"
+        android:resizeableActivity="true"
+        android:enableOnBackInvokedCallback="true">
+
+      <!-- هاتف / لوحي — LAUNCHER -->
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+
+      <!-- Deep Link: totv://open -->
+      <intent-filter android:autoVerify="true">
+        <action android:name="android.intent.action.VIEW"/>
+        <category android:name="android.intent.category.DEFAULT"/>
+        <category android:name="android.intent.category.BROWSABLE"/>
+        <data android:scheme="totv" android:host="open"/>
+      </intent-filter>
+
+      <meta-data
+          android:name="io.flutter.embedding.android.NormalTheme"
+          android:resource="@style/NormalTheme"/>
+    </activity>
+
+    <!-- Firebase Cloud Messaging -->
+    <service
+        android:name="com.google.firebase.messaging.FirebaseMessagingService"
+        android:exported="false">
+      <intent-filter>
+        <action android:name="com.google.firebase.MESSAGING_EVENT"/>
+      </intent-filter>
+    </service>
+
+    <meta-data
+        android:name="com.google.firebase.messaging.default_notification_icon"
+        android:resource="@drawable/ic_notification"/>
+    <meta-data
+        android:name="com.google.firebase.messaging.default_notification_color"
+        android:resource="@color/notification_color"/>
+    <meta-data
+        android:name="com.google.firebase.messaging.default_notification_channel_id"
+        android:value="totv_notifications"/>
+
+    <!-- ★ v3.6.1: مزوّد ملف التحديث (APK) لمثبّت أندرويد -->
+    <provider
+        android:name="com.totv.plus.ApkFileProvider"
+        android:authorities="${applicationId}.apkprovider"
+        android:exported="false"
+        android:grantUriPermissions="true">
+      <meta-data
+          android:name="android.support.FILE_PROVIDER_PATHS"
+          android:resource="@xml/provider_paths"/>
+    </provider>
+  </application>
+</manifest>

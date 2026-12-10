@@ -463,7 +463,7 @@ class _AppState extends State<App> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title:                   kPlayer ? 'TOTV Player' : 'TOTV+',
+      title:                   'TOTV+',
       navigatorKey:            rootNavKey,
       navigatorObservers:      [kRouteObserver, _KbObserver()],   // ★ يوقف الإعلان عند فتح صفحة فوقه
       debugShowCheckedModeBanner: false,
