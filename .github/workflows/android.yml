@@ -43,7 +43,7 @@ jobs:
             echo "SIGN=مفتاح الرفع الثابت (التحديث فوق النسخة القديمة يعمل)" >> $GITHUB_ENV
           else
             T=$(openssl rand -hex 12)
-            keytool -genkeypair -keystore android/app/upload.jks -alias tmp -keyalg RSA -keysize 2048 -validity 3650 -storepass "$T" -keypass "$T" -dname "CN=TOTV+" >/dev/null 2>&1
+            keytool -genkeypair -keystore android/app/upload.jks -alias tmp -keyalg RSA -keysize 2048 -validity 3650 -storepass "$T" -keypass "$T" -dname "CN=TOTV Plus, O=TOTV"
             printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=tmp\nstoreFile=upload.jks\n' "$T" "$T" > android/key.properties
             echo "SIGN=مفتاح مؤقت — احذف النسخة القديمة قبل تثبيت الجديدة" >> $GITHUB_ENV
             echo "::warning::لا أسرار PLAY_UPLOAD_* — التوقيع بمفتاح مؤقت"
