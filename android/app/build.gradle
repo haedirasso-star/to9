@@ -113,8 +113,8 @@ android {
         }
         tv {
             dimension "device"
-            // نفس المعرّف com.totv.plus ليعمل مع google-services.json الحالي
-            manifestPlaceholders.put("appLabel", "TOTV Smart")
+            // نسخة الشاشات الذكية وأجهزة Android TV (نفس المعرّف app.totv.player)
+            manifestPlaceholders.put("appLabel", "TOTV+")
         }
     }
 

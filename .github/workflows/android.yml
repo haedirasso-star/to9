@@ -1,0 +1,75 @@
+name: TOTV+ — Android APK
+
+# ════════════════════════════════════════════════════════════════════
+#  ملفات APK للتثبيت المباشر (هاتف + Android TV)
+#  النتيجة: صفحة Releases ⇐ android-N ⇐
+#     TOTV-plus-phone-N.apk  (هواتف وتابلت)
+#     TOTV-plus-tv-N.apk     (Android TV · شاشات ذكية · TV Box · Fire TV)
+#  التوقيع: بمفتاح الرفع إذا أُضيفت أسرار PLAY_UPLOAD_* (حتى تتحدّث النسخ فوق بعض)،
+#  وإلا بمفتاح مؤقت (يعمل، لكن كل نسخة جديدة تحتاج حذف القديمة أولاً).
+# ════════════════════════════════════════════════════════════════════
+on:
+  push:
+    branches: [ main ]
+    paths: [ 'lib/**', 'android/**', 'assets/**', 'pubspec.yaml', '.github/workflows/android.yml' ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: '3.29.3', channel: stable, cache: true }
+      - name: Signing
+        env:
+          K: ${{ secrets.PLAY_UPLOAD_KEYSTORE_BASE64 }}
+          P: ${{ secrets.PLAY_UPLOAD_KEYSTORE_PASSWORD }}
+          A: ${{ secrets.PLAY_UPLOAD_KEY_ALIAS }}
+        run: |
+          if [ -n "$K" ] && [ -n "$P" ]; then
+            echo "$K" | base64 -d > android/app/upload.jks
+            printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=upload.jks\n' "$P" "$P" "${A:-upload}" > android/key.properties
+            echo "SIGN=مفتاح الرفع الثابت (التحديث فوق النسخة القديمة يعمل)" >> $GITHUB_ENV
+          else
+            T=$(openssl rand -hex 12)
+            keytool -genkeypair -keystore android/app/upload.jks -alias tmp -keyalg RSA -keysize 2048 -validity 3650 -storepass "$T" -keypass "$T" -dname "CN=TOTV+" >/dev/null 2>&1
+            printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=tmp\nstoreFile=upload.jks\n' "$T" "$T" > android/key.properties
+            echo "SIGN=مفتاح مؤقت — احذف النسخة القديمة قبل تثبيت الجديدة" >> $GITHUB_ENV
+            echo "::warning::لا أسرار PLAY_UPLOAD_* — التوقيع بمفتاح مؤقت"
+          fi
+      - name: Build APKs (phone + tv)
+        run: |
+          flutter pub get
+          V="--build-number=${{ github.run_number }} --build-name=1.0.${{ github.run_number }}"
+          flutter build apk --release --flavor phone $V
+          flutter build apk --release --flavor tv $V
+          rm -f android/app/upload.jks android/key.properties
+          cp build/app/outputs/flutter-apk/app-phone-release.apk TOTV-plus-phone-${{ github.run_number }}.apk
+          cp build/app/outputs/flutter-apk/app-tv-release.apk    TOTV-plus-tv-${{ github.run_number }}.apk
+          ls -la TOTV-plus-*.apk
+      - name: Verify
+        run: |
+          AAPT=$(ls $ANDROID_HOME/build-tools/*/aapt | sort -V | tail -1)
+          for f in TOTV-plus-*.apk; do echo "── $f"; $AAPT dump badging "$f" | grep -E "^package|sdkVersion|targetSdk|application-label:|leanback|native-code"; done
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-${{ github.run_number }}
+          name: TOTV+ Android ${{ github.run_number }}
+          prerelease: true
+          body: |
+            **TOTV+ للأندرويد — الإصدار 1.0.${{ github.run_number }}**
+            • `TOTV-plus-phone` ← للهواتف والتابلت
+            • `TOTV-plus-tv` ← لشاشات Android TV و TV Box و Fire TV
+            التوقيع: ${{ env.SIGN }}
+          files: TOTV-plus-*.apk
